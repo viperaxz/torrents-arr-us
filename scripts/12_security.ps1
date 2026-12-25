@@ -504,18 +504,29 @@ statics:
     Write-DebugLog "VAR whitelist ips=$($wlIps -join ',')"
     Write-DebugLog "VAR whitelist cidrs=$($wlCidrs -join ',')"
 
+    # Benign-404 exemption (the expression list below). The Moonfin Android TV
+    # app queries companion-plugin endpoints a plain Jellyfin does not serve
+    # (/Moonfin/*, /api/v2/system/info) plus avatar lookups that 404 when the
+    # user has none. ~10 distinct 404s in one app session fill the
+    # crowdsecurity/http-probing leaky bucket and ban the operator's whole home
+    # IP for 4h -- every device behind that NAT loses access (hit 2026-12-25:
+    # 11 Moonfin 404s in 5ms).
     $whitelist = @"
 # Managed by win-seedbox (scripts/12_security.ps1) -- edits will be overwritten.
 # Runs at s02-enrich, BEFORE any scenario sees the event, so a whitelisted source
 # can never fill a bucket and therefore can never be banned.
 name: seedbox/trusted-networks
-description: "Never ban loopback, LAN, Tailscale, local addresses, or the operator's own public IP"
+description: "Never ban loopback, LAN, Tailscale, local addresses, the operator's own public IP, or benign Moonfin companion-API probe 404s"
 whitelist:
   reason: "seedbox trusted network"
   ip:
 $wlIpYaml
   cidr:
 $wlCidrYaml
+  # 404s on Moonfin's companion-API probes are not attacks. Pinned to 404 only:
+  # 400/403 and every other path still feed the scenario.
+  expression:
+    - "evt.Meta.service == 'http' && evt.Meta.http_status == '404' && (evt.Meta.http_path startsWith '/Moonfin/' || evt.Meta.http_path startsWith '/api/v2/system/info' || (evt.Meta.http_path startsWith '/Users/' && evt.Meta.http_path contains '/Images/Primary'))"
 "@
     Write-YamlFile -Path (Join-Path $CsConfigDir "parsers\s02-enrich\seedbox-whitelist.yaml") -Content $whitelist
     Write-Host "     Whitelist: $($wlIps.Count) IP(s) + $($wlCidrs.Count) range(s), incl. LAN and Tailscale." -ForegroundColor DarkGray

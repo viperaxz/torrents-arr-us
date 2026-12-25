@@ -223,7 +223,7 @@ Two Windows services are installed: `crowdsec` (detection — parses logs, decid
 
 Three layers protect against self-lockout, and `scripts/security_unban.ps1` is the recovery tool if you manage it anyway:
 
-- **Whitelisting happens at CrowdSec's enrich stage**, before any scenario sees the event — a whitelisted source can't fill a bucket, so it can never be banned. Covered by default: loopback, every IPv4 address bound to a local interface, all RFC1918 ranges, link-local, **`100.64.0.0/10` (Tailscale)**, and the machine's public IP as detected at install time.
+- **Whitelisting happens at CrowdSec's enrich stage**, before any scenario sees the event — a whitelisted source can't fill a bucket, so it can never be banned. Covered by default: loopback, every IPv4 address bound to a local interface, all RFC1918 ranges, link-local, **`100.64.0.0/10` (Tailscale)**, and the machine's public IP as detected at install time. A whitelist expression also exempts benign 404s on the Moonfin Android TV app's companion-API probes (`/Moonfin/*`, `/api/v2/system/info`, `/Users/*/Images/Primary`) — pinned to 404 only — so they cannot trip the `http-probing` scenario and ban the whole household IP.
 - **The abuse blocklists exclude your own addresses.** Residential IPs do appear in Spamhaus/Firehol (a previous tenant of a dynamic lease, a compromised neighbour in the same `/24`). `update_blocklists.ps1` drops any range that would cover this host's WAN or local addresses.
 - **App ports are LAN-scoped**, so a ban on the public path never costs you local admin access.
 

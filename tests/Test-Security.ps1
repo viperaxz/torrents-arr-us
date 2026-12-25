@@ -122,6 +122,15 @@ if ($LayerFilter -eq 0 -or $LayerFilter -eq 2) {
     $Script:Results.Add((New-TestResult $svc 2 'WhitelistOperatorMarker' `
         $(if ($wlContent -match 'seedbox-operator-wan-ip') { 'PASS' } else { 'WARN' }) 'Operator WAN IP entry marked for auto-refresh'))
 
+    # Benign probe 404s: the Moonfin Android TV app queries companion-API endpoints
+    # a plain Jellyfin does not serve; ~10 distinct 404s in one app session tripped
+    # crowdsecurity/http-probing and banned the operator's whole home IP for 4h.
+    # The expression must stay pinned to 404 so other statuses still feed the scenario.
+    $hasProbeWl = ($wlContent -match '/Moonfin/' -and $wlContent -match "http_status == '404'")
+    $Script:Results.Add((New-TestResult $svc 2 'WhitelistBenignProbes' `
+        $(if ($hasProbeWl) { 'PASS' } else { 'WARN' }) `
+        'Benign Moonfin companion-API 404 probes exempted from http-probing'))
+
     # Event-log export task: without it security-4625.xml never grows and the windows
     # collection sees nothing, while acquis.yaml still looks perfectly configured.
     $evtTask = Get-ScheduledTask -TaskName 'Seedbox_SecurityEventExport' -ErrorAction SilentlyContinue
